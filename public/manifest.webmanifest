@@ -1,0 +1,23 @@
+{
+  "name": "CarPlay Hub",
+  "short_name": "CarPlayHub",
+  "description": "CarPlay Hub: launch every iPhone app from one tap, discover CarPlay/AirPlay car receivers, sink a wired iPhone over usbmuxd, and bridge AirPlay to the car screen.",
+  "id": "/carplay-hub/",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0e14",
+  "theme_color": "#0b0e14",
+  "categories": ["utilities", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "CarPlay apps", "url": "./index.html#apps" },
+    { "name": "CarPlay sink", "url": "./index.html#carplay" },
+    { "name": "AirPlay receiver", "url": "./index.html#hub" }
+  ]
+}

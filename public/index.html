@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0e14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CarPlay Hub" />
+  <meta name="description" content="CarPlay Hub — a web app for iOS that puts all your iPhone apps one tap away and gets them onto the car screen: CarPlay app launcher, CarPlay/AirPlay receiver discovery, wired CarPlay usbmuxd sink, and an AirPlay destination bridge." />
+  <title>CarPlay Hub — All apps on your car screen</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="./icons/icon-192.png" alt="" width="36" height="36" />
+      <div class="brand-text">
+        <h1>CarPlay Hub</h1>
+        <p class="tagline">All your iPhone apps → the car screen</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="conn-pill" class="pill pill-warn" title="Live connection to the hub server"><i class="dot"></i><span>Connecting…</span></span>
+      <button id="btn-scan" class="btn btn-ghost" type="button" title="Refresh mDNS + USB scan">⟳ Scan</button>
+      <button id="btn-install" class="btn btn-primary hidden" type="button">Install app</button>
+    </div>
+  </header>
+
+  <div class="hero">
+    <div class="hero-copy">
+      <h2>Tap an app icon — it opens on your iPhone, and with CarPlay unlocked it's on the <em>car screen</em>.</h2>
+      <p>
+        CarPlay Hub puts <strong>every iPhone app one tap away</strong>: a launcher of app shortcuts, discovery of the
+        car's CarPlay / AirPlay receiver (head units, AI boxes, AirPlay displays), the wired CarPlay <code>usbmuxd</code>
+        sink, and an AirPlay destination bridge. Apple only lets CarPlay-approved apps on the car display by default —
+        pick one of the three <strong>unlock routes</strong> below to show <em>any</em> app.
+      </p>
+      <div class="hero-cta">
+        <button class="btn btn-primary" id="btn-goto-apps" type="button">Open the app launcher</button>
+        <button class="btn btn-ghost" id="btn-goto-receivers" type="button">Choose car receiver</button>
+      </div>
+      <p class="hero-note">📲 Installs on your iPhone's Home Screen and runs standalone — the launcher works <strong>offline, no laptop needed</strong>. The AirPlay bridge / receiver discovery use the optional hub host.</p>
+    </div>
+    <ol class="steps">
+      <li><span class="step-n">1</span><div><strong>Open on iPhone</strong><small>Safari → Share → <em>Add to Home Screen</em></small></div></li>
+      <li><span class="step-n">2</span><div><strong>Tap the app you want</strong><small>It launches on the iPhone via its URL scheme — the launcher stays one tap away</small></div></li>
+      <li><span class="step-n">3</span><div><strong>Unlock the car screen</strong><small>Jailbreak bridge, CarPlay AI box, or AirPlay display → then tap the icon</small></div></li>
+    </ol>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab active" role="tab" data-tab="apps" aria-selected="true">🚗 CarPlay</button>
+    <button class="tab" role="tab" data-tab="receivers" aria-selected="false">📡 Receivers <span class="count" id="count-receivers">0</span></button>
+    <button class="tab" role="tab" data-tab="hub" aria-selected="false">📶 My hub <span class="count" id="count-sessions">0</span></button>
+    <button class="tab" role="tab" data-tab="routes" aria-selected="false">🧭 Routes <span class="count" id="count-routes">0</span></button>
+    <button class="tab" role="tab" data-tab="settings" aria-selected="false">⚙️ Settings</button>
+    <button class="tab" role="tab" data-tab="logs" aria-selected="false">📜 Logs</button>
+  </nav>
+
+  <main>
+    <!-- RECEIVERS -->
+    <section class="panel" id="tab-receivers" role="tabpanel">
+      <div class="panel-head">
+        <div>
+          <h3>Car receivers &amp; displays</h3>
+          <p class="muted">Everything AirPlay-ish on your network — CarPlay head units, CarPlay AI boxes, AirPlay-capable car displays, TVs and projectors — found over mDNS/Bonjour (<code>_airplay</code>, <code>_raop</code>, <code>_carplay</code>, <code>_googlecast</code>). Tap a card to set it as the car target.</p>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-ghost" id="btn-add-receiver" type="button">＋ Add by IP</button>
+        </div>
+      </div>
+
+      <form class="inline-form hidden" id="add-receiver-form">
+        <input name="name" placeholder="Name (e.g. Car head unit)" autocomplete="off" />
+        <input name="address" placeholder="192.168.1.50:7000" required autocomplete="off" />
+        <select name="kind">
+          <option value="airplay">AirPlay</option>
+          <option value="carplay">CarPlay</option>
+          <option value="cast">Cast</option>
+        </select>
+        <button class="btn btn-primary" type="submit">Add</button>
+        <button class="btn btn-ghost" type="button" id="btn-add-cancel">Cancel</button>
+      </form>
+
+      <div id="receivers-grid" class="grid"></div>
+      <div id="receivers-empty" class="empty hidden">
+        <div class="empty-ico">📡</div>
+        <h4>No receivers yet</h4>
+        <p>If you're in <strong>on-device mode</strong> (no hub host connected), receiver discovery needs the hub running on a computer/box — see <strong>Settings → Hub host URL</strong> or open this app from the hub's address. Otherwise: make sure your phone / car / TV are on the same Wi-Fi, then hit <strong>Scan</strong>; you can also add a receiver by IP (port 7000 is the usual AirPlay RTSP port).</p>
+        <button class="btn btn-primary" id="btn-scan-empty" type="button">Scan again</button>
+      </div>
+    </section>
+
+    <!-- HUB -->
+    <section class="panel" id="tab-hub" role="tabpanel">
+      <div class="panel-head">
+        <div>
+          <h3>My hub receiver</h3>
+          <p class="muted">This machine advertises itself as an AirPlay destination. On iPhone: Control Centre → AirPlay (or tap the AirPlay icon inside any app) → choose <strong id="hub-name-echo">AirPlay Hub</strong>.</p>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-ghost" id="btn-restart-hub" type="button" title="Re-publish mDNS with current settings">↻ Restart receiver</button>
+        </div>
+      </div>
+
+      <div class="hub-layout">
+        <div class="card hub-card">
+          <div class="card-top">
+            <span class="badge badge-airplay">AirPlay destination</span>
+            <span class="status-dot" id="hub-status-dot"><i></i><span>advertising</span></span>
+          </div>
+          <h4 class="hub-title" id="hub-title">AirPlay Hub</h4>
+          <div class="kv">
+            <div><span>mDNS</span><code id="kv-mdns">_airplay._tcp :7000</code></div>
+            <div><span>RTSP</span><code id="kv-rtsp">:7000</code></div>
+            <div><span>HTTP</span><code id="kv-http">:5000</code></div>
+            <div><span>Pair-verify policy</span><code id="kv-policy">relaxed</code></div>
+          </div>
+          <p class="hint">Anything you send here from any app appears as a live session below (and is visible in the car if the car is the target).</p>
+        </div>
+
+        <div class="card sessions-card">
+          <div class="card-head">
+            <h4>Live sessions</h4>
+            <span class="muted small">newest first</span>
+          </div>
+          <div id="sessions-list" class="list"></div>
+          <div id="sessions-empty" class="mini-empty">No sender connected yet. On iPhone, open an app, tap the AirPlay icon and pick <strong id="hub-name-echo2">AirPlay Hub</strong>.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CARPLAY APPS + UNLOCK + SINK -->
+    <section class="panel active" id="tab-apps" role="tabpanel">
+      <div class="panel-head">
+        <div>
+          <h3>CarPlay — every app, one tap</h3>
+          <p class="muted">Tap an app icon: it opens on your iPhone via its URL scheme. Apple only lets CarPlay-approved apps on the car screen by default — use one of the three <strong>unlock routes</strong> below to show <em>any</em> app, then tap its icon here.</p>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-ghost" id="btn-apps-edit" type="button">✎ Edit</button>
+          <button class="btn btn-ghost" id="btn-apps-add" type="button">＋ Add app</button>
+        </div>
+      </div>
+
+      <div class="carplay-status">
+        <div class="cstat"><span class="cstat-ico">📱</span><div><small>iPhone (USB / usbmuxd)</small><strong id="cstat-phone">not attached</strong></div></div>
+        <div class="cstat"><span class="cstat-ico">🚗</span><div><small>Car receiver / head unit</small><strong id="cstat-car">none discovered</strong></div></div>
+        <div class="cstat"><span class="cstat-ico">🎯</span><div><small>Active car target</small><strong id="cstat-target">not set</strong></div></div>
+      </div>
+
+      <form class="inline-form hidden" id="add-app-form">
+        <input name="name" placeholder="App name (e.g. YouTube)" required autocomplete="off" />
+        <input name="emoji" placeholder="Icon" maxlength="6" autocomplete="off" style="max-width:92px" />
+        <input name="scheme" placeholder="URL scheme (e.g. youtube://)" required autocomplete="off" />
+        <button class="btn btn-primary" type="submit">Add</button>
+        <button class="btn btn-ghost" type="button" id="btn-app-cancel">Cancel</button>
+      </form>
+
+      <div id="apps-grid" class="app-grid"></div>
+      <p class="hint" id="apps-hint">Tap an icon to launch the app on the iPhone. URL schemes vary by app version — use <strong>Edit</strong> to change or remove an entry, or <strong>Add app</strong> for anything else (e.g. <code>youtube://</code>, <code>spotify://</code>, <code>waze://</code>, <code>nflx://</code>).</p>
+      <div class="notice hidden" id="offline-note">
+        <strong>On-device mode:</strong> this app is installed on your iPhone and no hub host is connected — the CarPlay launcher and unlock guide work fully offline. Receiver discovery, the AirPlay bridge and the wired <code>usbmuxd</code> sink need the hub running on a computer/box: open this app from the hub's address, or set the hub's URL in <strong>Settings</strong>.
+      </div>
+
+      <div class="unlock-head">
+        <h3>Get all apps onto the car screen</h3>
+        <p class="muted">Apple restricts CarPlay to approved app categories; a web app cannot change that. These are the three practical ways to put arbitrary iPhone apps on the car display — pick whichever your setup allows, then use the launcher above.</p>
+      </div>
+      <div class="unlock-grid">
+        <div class="card unlock-card">
+          <div class="unlock-ico">🧩</div>
+          <h4>Jailbreak bridge</h4>
+          <span class="badge badge-carplay">iPhone jailbroken</span>
+          <p>Install a CarPlay bridge tweak (the CarBridge class of tweaks) that lifts the allow-list so CarPlay can mirror <em>all</em> installed apps. Then every icon above is one tap from the car screen.</p>
+          <ul>
+            <li>Any app, no extra hardware</li>
+            <li>Needs a jailbroken iPhone + a compatible iOS version</li>
+            <li>Voids warranty / lowers security — your call</li>
+          </ul>
+        </div>
+        <div class="card unlock-card">
+          <div class="unlock-ico">📦</div>
+          <h4>CarPlay AI box / Android head unit</h4>
+          <span class="badge badge-airplay">Plug-in box</span>
+          <p>Aftermarket CarPlay AI boxes (Carlinkit Tbox, Ottocast, Magic Box class) run Android apps on the car screen; many also act as an AirPlay receiver or cast target. Point the hub at the box's receiver, or run YouTube/Netflix natively in the box.</p>
+          <ul>
+            <li>No jailbreak; stock iPhone works</li>
+            <li>Extra hardware; features vary by model</li>
+            <li>Set the box's receiver as target in Receivers</li>
+          </ul>
+        </div>
+        <div class="card unlock-card">
+          <div class="unlock-ico">📺</div>
+          <h4>AirPlay-capable car display</h4>
+          <span class="badge badge-airplay">AirPlay target</span>
+          <p>Some aftermarket displays, rear-seat screens and CarPlay docks accept AirPlay. The hub advertises itself as an AirPlay destination and discovers the display — set it as target and route any app's audio/video there.</p>
+          <ul>
+            <li>No jailbreak; stock AirPlay</li>
+            <li>Depends on the display supporting AirPlay</li>
+            <li>Pick it from the Receivers tab</li>
+          </ul>
+        </div>
+      </div>
+      <div class="notice">
+        <strong>Reality check:</strong> CarPlay does not accept arbitrary apps from a web page. <strong>CarPlay Hub</strong> gives you (1) a one-tap launcher for every iPhone app, (2) CarPlay/AirPlay receiver discovery + the AirPlay destination bridge, and (3) the wired CarPlay <code>usbmuxd</code> sink — plus the three unlock routes above. Use whichever your setup allows; "unlocking" the car screen is done by the third-party bridge / box / display, at your own risk.
+      </div>
+
+      <div class="panel-head" style="margin-top:28px">
+        <div>
+          <h3>Wired CarPlay sink (usbmuxd)</h3>
+          <p class="muted">Plug the iPhone into this computer or a CarPlay dongle; the sink enumerates it over <code>usbmuxd</code> and opens the iAP2 / CarPlay pipe (0x1203) so the car can see the hub as a receiver target. On Linux/macOS a <code>usbmuxd</code> daemon must be running.</p>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-ghost" id="btn-carplay-scan" type="button">⟳ Scan USB</button>
+        </div>
+      </div>
+      <div id="carplay-list" class="list"></div>
+      <div id="carplay-empty" class="empty hidden">
+        <div class="empty-ico">🚗</div>
+        <h4>No iPhone attached</h4>
+        <p>Plug an iPhone into this computer so <code>usbmuxd</code> exposes it, then press <strong>Scan USB</strong>.</p>
+      </div>
+    </section>
+
+    <!-- ROUTES -->
+    <section class="panel" id="tab-routes" role="tabpanel">
+      <div class="panel-head">
+        <div>
+          <h3>Routes &amp; target</h3>
+          <p class="muted">A route records which receiver the hub should push your AirPlay session to — your TV, projector or the car head unit. Set the target from the Receivers tab.</p>
+        </div>
+      </div>
+      <div id="routes-list" class="list"></div>
+      <div id="routes-empty" class="empty hidden">
+        <div class="empty-ico">🧭</div>
+        <h4>No target selected</h4>
+        <p>Go to <strong>Receivers</strong> and tap the car or TV you want as your destination.</p>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="panel" id="tab-settings" role="tabpanel">
+      <div class="panel-head">
+        <div>
+          <h3>Settings</h3>
+          <p class="muted">Changes are applied to the running hub (mDNS re-published on save).</p>
+        </div>
+      </div>
+      <form id="settings-form" class="card form-card">
+        <label>Hub host URL <span class="muted small">(optional — blank = same origin / on-device mode)</span>
+          <input name="hubUrl" placeholder="http://192.168.1.20:8799  (or https://your-hub)" autocomplete="off" />
+        </label>
+        <label>Receiver name <span class="muted small">(the AirPlay name on the hub)</span>
+          <input name="receiverName" maxlength="60" placeholder="CarPlay Hub" />
+        </label>
+        <label>Pair-verify policy
+          <select name="pairVerifyPolicy">
+            <option value="strict">strict — require a full pair-verify request</option>
+            <option value="relaxed">relaxed — accept senders without stored pairing keys (default)</option>
+            <option value="spoof">spoof — echo the sender's machine name (compat mode)</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" name="advertise" /> Advertise over mDNS (visible to iPhone AirPlay pickers)</label>
+        <div class="row2">
+          <label>RTSP port <input name="rtspPort" type="number" min="1024" max="65535" /></label>
+          <label>HTTP port <input name="httpPort" type="number" min="1024" max="65535" /></label>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Save &amp; apply</button>
+          <button class="btn btn-ghost" type="button" id="btn-settings-restart">Restart receiver</button>
+        </div>
+        <p class="hint">The launcher and unlock guide work with no hub at all. Hub features (Receivers, AirPlay bridge, wired sink, Routes, live logs) need the hub host; set its URL above when this app is installed from a static host. Note: an HTTPS-installed app cannot call a plain-<code>http://</code> hub (mixed content) — expose the hub over HTTPS (tunnel/reverse proxy) or install the app from the hub's own address over LAN. Environment overrides: <code>PORT</code> (default 8799), <code>RECEIVER_NAME</code>, <code>PAIR_VERIFY_POLICY</code>, <code>ADVERTISE=0</code>, <code>RTSP_PORT</code>, <code>HTTP_PORT</code>.</p>
+      </form>
+    </section>
+
+    <!-- LOGS -->
+    <section class="panel" id="tab-logs" role="tabpanel">
+      <div class="panel-head">
+        <div>
+          <h3>Activity log</h3>
+          <p class="muted">Discovery, pairing, sessions, CarPlay and API events — live over WebSocket.</p>
+        </div>
+        <div class="panel-actions"><button class="btn btn-ghost" id="btn-clear-logs" type="button">Clear</button></div>
+      </div>
+      <div id="logs-list" class="logs"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>AirPlay Hub · self-hosted control room</span>
+    <span id="footer-info" class="muted"></span>
+  </footer>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <dialog id="sheet" class="sheet">
+    <div class="sheet-head">
+      <h3 id="sheet-title">Receiver</h3>
+      <button class="icon-btn" id="sheet-close" type="button" aria-label="Close">✕</button>
+    </div>
+    <div id="sheet-body" class="sheet-body"></div>
+  </dialog>
+
+  <script src="./app.js" type="module"></script>
+</body>
+</html>

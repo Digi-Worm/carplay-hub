@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#141b2d"/>
+      <stop offset="1" stop-color="#0b0e14"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#818cf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- AirPlay triangle -->
+  <path d="M256 300 L196 404 Q256 428 316 404 Z" fill="url(#wave)"/>
+  <!-- Rounded-rect screen frame with concentric waves -->
+  <g fill="none" stroke="url(#wave)" stroke-linecap="round">
+    <path d="M118 178 a 196 196 0 0 1 276 0" stroke-width="26" opacity="0.35"/>
+    <path d="M152 214 a 148 148 0 0 1 208 0" stroke-width="26" opacity="0.6"/>
+    <path d="M186 250 a 100 100 0 0 1 140 0" stroke-width="26" opacity="0.9"/>
+  </g>
+</svg>
